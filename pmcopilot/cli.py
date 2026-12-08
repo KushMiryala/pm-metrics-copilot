@@ -1,0 +1,51 @@
+import argparse
+import json
+
+from . import events as ev
+from .funnel import funnel
+from .insights import funnel_readout, retention_readout
+from .retention import retention
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="pmcopilot", description="Funnel and retention analysis with a written readout.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("funnel", help="ordered step conversion over unique users")
+    f.add_argument("events", help="CSV or JSONL with user_id,event,ts")
+    f.add_argument("--steps", required=True, help="comma-separated funnel steps, in order")
+    r = sub.add_parser("retention", help="weekly cohort retention table")
+    r.add_argument("events", help="CSV or JSONL with user_id,event,ts")
+    r.add_argument("--weeks", type=int, default=8)
+    for p in (f, r):
+        p.add_argument("--json", action="store_true", help="print machine-readable results only")
+    args = ap.parse_args(argv)
+
+    data = ev.load(args.events)
+    if args.cmd == "funnel":
+        steps = args.steps.split(",")
+        rows = funnel(data, steps)
+        if args.json:
+            print(json.dumps(rows, indent=2))
+        else:
+            print("| step | users | from top | from prev |")
+            print("|---|---|---|---|")
+            for row in rows:
+                print(f"| {row['step']} | {row['users']} | {row['from_top']:.1%} | {row['from_prev']:.1%} |")
+            print("\n" + funnel_readout(rows, steps))
+    else:
+        table = retention(data, args.weeks)
+        if args.json:
+            print(json.dumps(table, indent=2))
+        else:
+            header = ["cohort", "size"] + [f"w{n}" for n in range(args.weeks)]
+            print("| " + " | ".join(header) + " |")
+            print("|" + "---|" * len(header))
+            for cohort in sorted(table):
+                c = table[cohort]
+                print(f"| {cohort} | {c['size']} | " + " | ".join(f"{v:.0%}" for v in c["retention"]) + " |")
+            print("\n" + retention_readout(table))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
