@@ -17,12 +17,19 @@ Funnel conversion is over unique users and respects event order: a user reaches 
 ## Readouts
 Each command ends with a written readout: overall conversion, the biggest drop-off step, week-1 retention trend, and the best and weakest cohorts. The text is rule-based and deterministic, so the numbers and the words never disagree.
 
+## LLM recommendations
+Add `--llm-model` to either command and an LLM appends PRD-style recommendations (hypothesis, product change to test, confirming metric):
+```bash
+export OPENAI_API_KEY=...
+python -m pmcopilot.cli funnel examples/events.csv --steps signup,activate,purchase --llm-model gpt-4o
+```
+The model only sees the verified numbers from the rule-based engine and is told not to change them, so the narrative can interpret but never invent metrics.
+
 ## Tests
 ```bash
 python -m unittest discover -s tests
 ```
 
 ## Roadmap
-- Optional LLM narrative that turns the readout into PRD-style recommendations
 - SQL and Segment/Amplitude export importers
 - Anomaly flags for sudden week-over-week shifts

@@ -2,6 +2,7 @@ import argparse
 import json
 
 from . import events as ev
+from . import llm, narrative
 from .funnel import funnel
 from .insights import funnel_readout, retention_readout
 from .retention import retention
@@ -18,6 +19,9 @@ def main(argv=None):
     r.add_argument("--weeks", type=int, default=8)
     for p in (f, r):
         p.add_argument("--json", action="store_true", help="print machine-readable results only")
+        p.add_argument("--llm-model", help="append LLM-written PRD-style recommendations using this model")
+    f.add_argument("--base-url", default="https://api.openai.com/v1")
+    r.add_argument("--base-url", default="https://api.openai.com/v1")
     args = ap.parse_args(argv)
 
     data = ev.load(args.events)
@@ -31,7 +35,11 @@ def main(argv=None):
             print("|---|---|---|---|")
             for row in rows:
                 print(f"| {row['step']} | {row['users']} | {row['from_top']:.1%} | {row['from_prev']:.1%} |")
-            print("\n" + funnel_readout(rows, steps))
+            readout = funnel_readout(rows, steps)
+            print("\n" + readout)
+            if args.llm_model:
+                prov = llm.openai_compatible(args.llm_model, args.base_url)
+                print("\n## Recommendations\n" + narrative.recommend_funnel(prov, rows, readout))
     else:
         table = retention(data, args.weeks)
         if args.json:
@@ -43,7 +51,11 @@ def main(argv=None):
             for cohort in sorted(table):
                 c = table[cohort]
                 print(f"| {cohort} | {c['size']} | " + " | ".join(f"{v:.0%}" for v in c["retention"]) + " |")
-            print("\n" + retention_readout(table))
+            readout = retention_readout(table)
+            print("\n" + readout)
+            if args.llm_model:
+                prov = llm.openai_compatible(args.llm_model, args.base_url)
+                print("\n## Recommendations\n" + narrative.recommend_retention(prov, readout))
     return 0
 
 
