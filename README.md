@@ -9,6 +9,7 @@ PMs spend hours turning event exports into the two answers every review asks for
 ```bash
 python -m pmcopilot.cli funnel examples/events.csv --steps signup,activate,purchase
 python -m pmcopilot.cli retention examples/events.csv --weeks 8
+python -m pmcopilot.cli anomalies examples/events.csv
 ```
 Events are CSV or JSONL with `user_id`, `event`, `ts` (ISO 8601). Add `--json` for machine-readable output.
 
@@ -16,6 +17,9 @@ Funnel conversion is over unique users and respects event order: a user reaches 
 
 ## Readouts
 Each command ends with a written readout: overall conversion, the biggest drop-off step, week-1 retention trend, and the best and weakest cohorts. The text is rule-based and deterministic, so the numbers and the words never disagree.
+
+## Anomaly flags
+`anomalies` compares each week's active users to a rolling baseline (default: prior 3 weeks) and flags shifts of 25% or more, with a readout naming the sharpest move so you know where to look first. Weeks without a full baseline window are skipped.
 
 ## LLM recommendations
 Add `--llm-model` to either command and an LLM appends PRD-style recommendations (hypothesis, product change to test, confirming metric):
@@ -32,4 +36,3 @@ python -m unittest discover -s tests
 
 ## Roadmap
 - SQL and Segment/Amplitude export importers
-- Anomaly flags for sudden week-over-week shifts

@@ -1,6 +1,7 @@
 import argparse
 import json
 
+from . import anomalies as an
 from . import events as ev
 from . import llm, narrative
 from .funnel import funnel
@@ -17,11 +18,15 @@ def main(argv=None):
     r = sub.add_parser("retention", help="weekly cohort retention table")
     r.add_argument("events", help="CSV or JSONL with user_id,event,ts")
     r.add_argument("--weeks", type=int, default=8)
+    a = sub.add_parser("anomalies", help="flag unusual week-over-week shifts in active users")
+    a.add_argument("events", help="CSV or JSONL with user_id,event,ts")
+    a.add_argument("--window", type=int, default=3, help="baseline weeks to compare against")
+    a.add_argument("--threshold", type=float, default=0.25, help="min fractional change to flag")
+    a.add_argument("--json", action="store_true", help="print machine-readable results only")
     for p in (f, r):
         p.add_argument("--json", action="store_true", help="print machine-readable results only")
         p.add_argument("--llm-model", help="append LLM-written PRD-style recommendations using this model")
-    f.add_argument("--base-url", default="https://api.openai.com/v1")
-    r.add_argument("--base-url", default="https://api.openai.com/v1")
+        p.add_argument("--base-url", default="https://api.openai.com/v1")
     args = ap.parse_args(argv)
 
     data = ev.load(args.events)
@@ -40,6 +45,16 @@ def main(argv=None):
             if args.llm_model:
                 prov = llm.openai_compatible(args.llm_model, args.base_url)
                 print("\n## Recommendations\n" + narrative.recommend_funnel(prov, rows, readout))
+    elif args.cmd == "anomalies":
+        flags = an.find_anomalies(an.weekly_active_users(data), args.window, args.threshold)
+        if args.json:
+            print(json.dumps(flags, indent=2))
+        else:
+            print("| week | active users | baseline | change |")
+            print("|---|---|---|---|")
+            for fl in flags:
+                print(f"| {fl['week']} | {fl['value']} | {fl['baseline']} | {fl['change']:+.0%} |")
+            print("\n" + an.anomaly_readout(flags))
     else:
         table = retention(data, args.weeks)
         if args.json:
